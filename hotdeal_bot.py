@@ -19,7 +19,7 @@ FEEDS = [
     "https://www.ppomppu.co.kr/rss.php?id=ppomppu",    # 뽐뿌게시판 (국내 핫딜)
     # "https://www.ppomppu.co.kr/rss.php?id=ppomppu4", # 해외뽐뿌 (주소는 사이트에서 확인)
 ]
-KEYWORDS = [""]#["에어팟", "버즈", "다이슨"]      # 제목에 하나라도 있으면 알림
+KEYWORDS = ["무신사"]#["에어팟", "버즈", "다이슨"]      # 제목에 하나라도 있으면 알림
 EXCLUDE = []#["중고", "케이스", "종료"]          # 이 단어가 있으면 제외
 MAX_PRICE = 0                                # 이 가격 이하만 (0 = 가격 상관없음)
 
