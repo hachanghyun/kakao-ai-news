@@ -43,8 +43,8 @@ SYSTEM = """당신은 AI 업계 뉴스 큐레이터입니다.
 규칙:
 - 카테고리 순서대로, 카테고리마다 정확히 1개. 같은 사건은 한 번만.
 - 해당 카테고리에 맞는 기사가 없으면 그 카테고리는 건너뜀.
-- title: 한국어 16자 이내, 핵심만.
-- desc: 한국어 40자 이내, 왜 중요한지 한 줄.
+- title: 한국어 20자 이내, 핵심만. 띄어쓰기는 평소처럼.
+- desc: 기사 핵심을 한국어 2~3문장, 120자 이내로 요약. 무슨 일인지 + 왜 중요한지.
 - link: 원문 링크 그대로.
 - 원문에 없는 내용 추가 금지. 투자 권유 표현 금지.
 - 출력은 JSON 배열만: [{{"category": "카테고리 이름", "title": "...", "desc": "...", "link": "..."}}]"""
@@ -65,7 +65,7 @@ def collect() -> list[dict]:
                 continue
             seen.add(link)
             items.append({"title": e.get("title", "").strip(), "link": link,
-                          "summary": (e.get("summary") or "").replace("\n", " ")[:300],
+                          "summary": (e.get("summary") or "").replace("\n", " ")[:500],
                           "source": feed.feed.get("title", "")})
     print(f"📥 수집 {len(items)}건")
     return items
@@ -74,7 +74,7 @@ def collect() -> list[dict]:
 def pick(items: list[dict]) -> list[dict]:
     if not items:
         return []
-    listing = "\n".join(f"- [{i['source']}] {i['title']} | {i['summary'][:200]} | {i['link']}"
+    listing = "\n".join(f"- [{i['source']}] {i['title']} | {i['summary'][:400]} | {i['link']}"
                         for i in items[:40])
     cats = "\n".join(f"- {c}: {d}" for c, d in CATEGORIES)
     picked = ask_json(SYSTEM.format(categories=cats), listing)
@@ -101,7 +101,10 @@ def main():
     if dry:
         print("(--dry: 발송 생략)")
         return
-    kakao.send_items(f"🤖 오늘의 AI 뉴스 {datetime.now(KST):%m/%d}", news)
+    header = f"🤖 오늘의 AI 뉴스 {datetime.now(KST):%m/%d}"
+    for n in news:  # 기사마다 한 개씩: 제목 + 요약 + 기사 보기 버튼
+        kakao.send(kakao.text_template(f"{header}\n\n{n['title']}\n\n{n.get('desc', '')}",
+                                       n["link"], "기사 보기"))
     sent = kakao.load_json(SENT_FILE, [])
     kakao.save_json(SENT_FILE, (sent + [i["link"] for i in items])[-2000:])
 

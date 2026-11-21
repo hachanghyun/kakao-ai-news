@@ -136,13 +136,19 @@ python hotdeal_bot.py --all
 ```
 지금 게시판에 있는 글을 "이미 본 글"로 표시만 하고 끝납니다. 안 하면 첫 실행에 예전 글이 한꺼번에 올 수 있습니다.
 
-**6-3. 테스트 → 실제 발송**
+**6-3. 실행 (카톡 발송)**
 ```bash
-python hotdeal_bot.py --dry     # 카톡 안 보내고 걸린 글만 화면에 출력
-python hotdeal_bot.py           # 실제 발송 (새 글이 있을 때만)
+python hotdeal_bot.py
 ```
+- 새 글 중 키워드에 맞는 글이 있을 때만 카톡이 옵니다
 - `--all` 직후에는 새 글이 없어서 "조건에 맞는 핫딜 없음"이 정상입니다
-- 바로 확인하고 싶으면: `sent_deals.json` 내용을 `[]`로 바꾸고, 키워드에 자주 나오는 단어(`쿠팡`, `무료`)를 잠깐 넣어서 `--dry`
+
+**카톡 오는 것까지 바로 테스트하기**
+1. `sent_deals.json` 내용을 `[]`로 바꾸기 (본 글 기록 초기화)
+2. `KEYWORDS = [""]` 로 바꾸기 → 빈 글자는 **모든 글**에 걸림
+   - `EXCLUDE`는 `[""]`가 아니라 `[]`로 비워야 함 (`[""]`는 모든 글을 제외해 버림)
+3. `python hotdeal_bot.py` → 최근 글 15개가 카톡으로 옴
+4. 끝나면 키워드를 원래대로 돌리고 `python hotdeal_bot.py --all`
 
 **6-4. (선택) AI 모드**
 ```python
@@ -166,8 +172,7 @@ FEEDS = [
 ## 7. AI 뉴스 봇 (`news_bot.py`)
 
 ```bash
-python news_bot.py --dry        # AI가 고른 뉴스만 화면에 출력
-python news_bot.py              # 실제 발송
+python news_bot.py
 ```
 - `🤖 AI 선택 3건`이 보이면 정상. `OPENAI_API_KEY 없음`이 보이면 `.env` 확인
 - 위쪽 `CATEGORIES`의 이름·설명만 바꾸면 주제 변경 (예: `("수익화", "AI로 돈 버는 사례")`)
@@ -175,8 +180,8 @@ python news_bot.py              # 실제 발송
 
 ## PyCharm 팁
 
-**`--dry` 넣고 실행하기**
-상단 실행 버튼 옆 ▼ → **Edit Configurations** → `hotdeal_bot` → **Script parameters**에 `--dry` → OK
+**`--all` 넣고 실행하기**
+상단 실행 버튼 옆 ▼ → **Edit Configurations** → `hotdeal_bot` → **Script parameters**에 `--all` → OK
 
 **디버깅 (멈춰서 들여다보기)**
 1. `hotdeal_bot.py`의 `keyword_filter` 안 `t = i["title"].lower()` 줄 번호 옆을 클릭 → 빨간 점(브레이크포인트)
@@ -236,7 +241,44 @@ python news_bot.py              # 실제 발송
 | 발송 `-402` | talk_message 동의항목 안 켬 → 켜고 `get_token.py` 다시 |
 | 카톡은 오는데 링크가 안 열림 | 4-6 제품 링크 관리 → 웹 도메인 등록 |
 | `토큰 갱신 실패` | `python get_token.py` 다시 |
-| `수집 0건` | RSS 주소 확인 (브라우저로 열었을 때 `<rss>`로 시작해야 함) |
+| `수집 0건` / `새 글 0건`이 계속 나옴 | 대부분 **SSL 인증서 문제** → 아래 [수집 0건 해결](#수집-0건-해결-ssl-인증서) |
+| `zsh: unknown file attribute` | 명령 뒤의 `# 주석`까지 붙여넣어서 생김. 명령어만 입력 (예: `python hotdeal_bot.py`) |
 | `AI 호출 실패` | OpenAI 크레딧 / 키 확인. 모델 오류면 `.env`의 `AI_MODEL`을 대시보드에 보이는 저렴한 모델로 |
+
+### 수집 0건 해결 (SSL 인증서)
+
+**원인**: 봇은 `https://` 주소로 RSS를 받습니다. Python은 접속할 때 "진짜 그 사이트가 맞는지"를 **인증서 목록**으로 확인하는데, 이 목록이 비어 있거나 백신·회사망이 연결을 가로채면 접속을 끊습니다. 봇은 받은 글이 없으니 오류 없이 `수집 0건`만 출력합니다. 코드 문제가 아닙니다.
+
+**1) 원인 확인** (가상환경 켠 상태에서)
+```bash
+python -c "import feedparser; f=feedparser.parse('https://www.aitimes.com/rss/allArticle.xml'); print(len(f.entries), f.get('bozo_exception'))"
+```
+- `50 None`처럼 숫자가 나오면 정상 → SSL 문제 아님 (RSS 주소를 브라우저로 열어 `<rss>`로 시작하는지 확인)
+- `0 ... CERTIFICATE_VERIFY_FAILED`가 나오면 아래 해결법 진행
+
+**2) 맥 해결법**
+python.org에서 받은 Python은 인증서 목록이 빈 채로 설치됩니다. 한 번만 실행하면 됩니다.
+```bash
+open /Applications/Python\ 3.*/Install\ Certificates.command
+```
+- 창이 뜨고 `update complete`가 나오면 끝 → 터미널을 새로 열고 1)을 다시 실행해 확인
+- Finder → 응용 프로그램 → `Python 3.xx` 폴더 → `Install Certificates.command` 더블클릭해도 같음
+
+**3) 윈도우 해결법**
+윈도우 Python은 보통 문제가 없고, 대부분 **백신(V3, 알약 등)이나 회사·학교 네트워크**가 HTTPS를 검사하면서 생깁니다. PowerShell에서 가상환경을 켜고:
+```powershell
+pip install --upgrade certifi
+pip install pip-system-certs
+```
+- `pip-system-certs`는 윈도우에 등록된 인증서(백신·회사 인증서 포함)를 Python도 쓰게 해 줍니다
+- 1)을 다시 실행해 확인. 그래도 안 되면 백신의 "HTTPS/웹 검사" 기능을 잠깐 끄고 테스트
+
+**해결한 뒤에는** 핫딜 봇을 처음부터 다시 맞춥니다 (0건 상태에서 `--all`을 했다면 아무 글도 표시되지 않았기 때문):
+```bash
+python hotdeal_bot.py --all
+python news_bot.py
+```
+
+GitHub Actions(서버)에서는 이 문제가 생기지 않습니다. 내 컴퓨터에서만 해결하면 됩니다.
 
 비용: 카카오·GitHub 무료 · 핫딜 봇은 AI 안 쓰면 0원 · 뉴스 봇 OpenAI 하루 1회 요약 기준 월 몇백 원
